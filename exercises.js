@@ -42,7 +42,7 @@ const images = {
     limb('110,74 84,60 109,103') + head(130, 62) + bar(110, 104)
   ),
   pulldown: draw(
-    '<path class="cable" d="M100 -80V32"/><path class="gear" d="M38 46L56 32H144L162 46"/><path class="gear" d="M74 124H126M100 126V150"/>' +
+    '<path class="cable" d="M100 -200V32"/><path class="gear" d="M38 46L56 32H144L162 46"/><path class="gear" d="M74 124H126M100 126V150"/>' +
     limb('92,114 78,122 76,146') + limb('108,114 122,122 124,146') +
     torso('94,82 95,112') + torso('106,82 105,112') +
     limb('88,79 62,70 58,33') + limb('112,79 138,70 142,33') + head(100, 55)

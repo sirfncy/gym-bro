@@ -50,9 +50,9 @@ h1 { font-size: 26px; font-weight: 900; letter-spacing: -0.03em; line-height: 1;
 #week { display: grid; grid-auto-rows: minmax(min-content, 1fr); }
 .row {
   display: grid;
-  grid-template-columns: min(25vw, 104px) minmax(0, 1fr) 60px;
-  gap: 12px;
-  align-items: center;
+  grid-template-columns: 64px minmax(0, 1fr) 60px;
+  gap: 16px;
+  align-items: end;
   min-height: 72px;
   max-height: 136px;
   padding: 0;
@@ -82,14 +82,14 @@ h1 { font-size: 26px; font-weight: 900; letter-spacing: -0.03em; line-height: 1;
 .hub { fill: none; stroke: var(--page); stroke-opacity: .3; stroke-width: 3; }
 .bar-end { fill: var(--page); stroke: var(--ink); stroke-width: 3; }
 
-.info { display: grid; gap: 1px; }
+.info { display: grid; gap: 1px; padding-bottom: 8px; }
 .name { font-size: 16px; font-weight: 700; white-space: nowrap; }
 .name small { margin-left: 2px; color: var(--muted); font-size: 12px; font-weight: 700; }
 .pb { color: var(--muted); font-size: 15px; font-weight: 600; white-space: nowrap; }
 .pb b { color: var(--ink); font-size: 30px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
 
-.state { display: grid; justify-items: center; gap: 4px; }
-.mark { width: 36px; padding: 5px; border-radius: 50%; background: var(--control); }
+.state { display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 54px; padding-bottom: 8px; }
+.mark { width: 32px; padding: 4px; border-radius: 50%; background: var(--control); }
 .mark path, .stepper path { fill: none; stroke: currentColor; stroke-width: 2.75; stroke-linecap: round; stroke-linejoin: round; }
 .done .mark { background: var(--accent); }
 .note { color: var(--muted); font-size: 12px; font-weight: 600; white-space: nowrap; }
