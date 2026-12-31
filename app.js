@@ -96,8 +96,8 @@ function updateCard(card, id) {
   const isNew = Boolean(current && previous && beats(current, previous));
 
   $('.pb', card).innerHTML = top
-    ? `<span>${isNew ? 'Nytt personbästa' : 'Personbästa'}</span> <strong>${format(top)}</strong>`
-    : '<span>Inget personbästa än</span>';
+    ? `<span>${isNew ? '<span class="new">Nytt </span>' : ''}PB</span> <strong>${format(top)}</strong>`
+    : '<span>Inget PB än</span>';
   card.classList.toggle('new-pb', isNew);
   card.classList.toggle('saved', Boolean(current));
 }

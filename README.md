@@ -22,5 +22,5 @@ Ett fast pass i veckan. Skriv upp veckans bästa set per övning, se ditt person
 ## Köra lokalt
 
 ```bash
-python3 -m http.server 4173
+python3 -m http.server 4188
 ```
