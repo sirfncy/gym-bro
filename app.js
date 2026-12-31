@@ -47,7 +47,7 @@ function renderWeek() {
     const card = document.createElement('article');
     card.className = 'card';
     card.innerHTML = `
-      <div class="picture ${exercise.color}">${exercise.image}</div>
+      <div class="picture">${exercise.image}</div>
       <div class="info">
         <h2>${exercise.name}</h2>
         <p class="pb"></p>

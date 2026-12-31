@@ -2,7 +2,6 @@
 //
 // id     – får inte ändras när du börjat logga, historiken hänger på det
 // name   – det som visas i appen
-// color  – red, blue, yellow eller green (som viktskivorna)
 // image  – en teckning nedan, eller en egen bild: '<img src="bilder/min-bild.jpg" alt="">'
 
 const draw = (content) =>
@@ -52,10 +51,10 @@ const images = {
 };
 
 export const exercises = [
-  { id: 'knaboj', name: 'Knäböj', color: 'red', image: images.squat },
-  { id: 'bankpress', name: 'Bänkpress', color: 'blue', image: images.bench },
-  { id: 'marklyft', name: 'Marklyft', color: 'yellow', image: images.deadlift },
-  { id: 'militarpress', name: 'Militärpress', color: 'green', image: images.press },
-  { id: 'skivstangsrodd', name: 'Skivstångsrodd', color: 'red', image: images.row },
-  { id: 'latsdrag', name: 'Latsdrag', color: 'blue', image: images.pulldown },
+  { id: 'knaboj', name: 'Knäböj', image: images.squat },
+  { id: 'bankpress', name: 'Bänkpress', image: images.bench },
+  { id: 'marklyft', name: 'Marklyft', image: images.deadlift },
+  { id: 'militarpress', name: 'Militärpress', image: images.press },
+  { id: 'skivstangsrodd', name: 'Skivstångsrodd', image: images.row },
+  { id: 'latsdrag', name: 'Latsdrag', image: images.pulldown },
 ];
