@@ -41,71 +41,124 @@ const format = (set) => `${number(set.kg)} kg × ${set.reps}`;
 // --- Veckan ---
 
 const weekView = $('#week');
+const PLUS = '<svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12H18M12 6V18"/></svg>';
+const CHECK = '<svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5l4 4L18 8"/></svg>';
 
 function renderWeek() {
   weekView.replaceChildren(...exercises.map((exercise) => {
-    const card = document.createElement('article');
-    card.className = 'card';
-    card.innerHTML = `
-      <div class="picture">${exercise.image}</div>
-      <div class="info">
-        <h2>${exercise.name}</h2>
-        <p class="pb"></p>
-        <div class="set">
-          <input name="kg" inputmode="decimal" autocomplete="off" maxlength="6" placeholder="kg" aria-label="${exercise.name}, kilo">
-          <span aria-hidden="true">×</span>
-          <input name="reps" inputmode="numeric" autocomplete="off" maxlength="3" placeholder="reps" aria-label="${exercise.name}, reps">
-          <svg class="check" viewBox="0 0 24 24" role="img" aria-label="Sparat"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
-        </div>
-      </div>`;
-
-    const kg = $('[name=kg]', card);
-    const reps = $('[name=reps]', card);
+    const sets = setsFor(exercise.id);
     const current = log[exercise.id]?.[week];
-    if (current) {
-      kg.value = number(current.kg);
-      reps.value = current.reps;
-    }
-    card.addEventListener('input', () => {
-      store(exercise.id, kg.value, reps.value);
-      updateCard(card, exercise.id);
-      updateStatus();
-    });
-    updateCard(card, exercise.id);
-    return card;
+    const top = best(sets);
+    const isNew = isNewBest(exercise.id, current);
+
+    let note = '';
+    if (isNew) note = 'Nytt PB';
+    else if (current && beats(top, current)) note = `${number(current.kg)} × ${current.reps}`;
+
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = `row${current ? ' done' : ''}${isNew ? ' new' : ''}`;
+    row.setAttribute('aria-label', [
+      exercise.name,
+      top ? `personbästa ${format(top)}` : 'inget personbästa än',
+      current ? `veckans set ${format(current)}` : 'logga veckans set',
+    ].join(', '));
+    row.innerHTML = `
+      <span class="picture">${exercise.image}</span>
+      <span class="info">
+        <span class="name">${exercise.name}${top ? ' <small>PB</small>' : ''}</span>
+        <span class="pb">${top ? `<b>${number(top.kg)}</b> kg × ${top.reps}` : 'Inget PB än'}</span>
+      </span>
+      <span class="state">${current ? CHECK : PLUS}${note && `<span class="note">${note}</span>`}</span>`;
+    row.addEventListener('click', () => openSheet(exercise));
+    return row;
   }));
-  updateStatus();
+  renderHeader();
 }
 
-function store(id, kgText, repsText) {
-  const kgClean = kgText.replace(/\s/g, '').replace(',', '.');
-  const repsClean = repsText.trim();
-  const valid = /^\d+(\.\d*)?$/.test(kgClean) && /^[1-9]\d*$/.test(repsClean);
+function isNewBest(id, set) {
+  const previous = best(setsFor(id).filter(({ monday }) => monday !== week));
+  return Boolean(set && previous && beats(set, previous));
+}
 
+// En viktskiva per övning, laddas på när setet är loggat.
+function renderHeader() {
+  const done = exercises.map(({ id }) => Boolean(log[id]?.[week]));
+  $('#week-label').textContent = `Vecka ${weekNumber(week)}`;
+  const plates = $('#plates');
+  plates.innerHTML = done.map((isDone) => `<i${isDone ? ' class="on"' : ''}></i>`).join('');
+  plates.setAttribute('aria-label', `${done.filter(Boolean).length} av ${done.length} övningar klara`);
+}
+
+// --- Logga set ---
+
+const sheet = $('#sheet');
+const fields = { kg: $('[name=kg]', sheet), reps: $('[name=reps]', sheet) };
+let open = null;
+
+function openSheet(exercise) {
+  open = exercise;
+  const sets = setsFor(exercise.id);
+  const top = best(sets);
+  // Börja på veckans set, annars det senaste, annars tom stång.
+  const start = log[exercise.id]?.[week] || sets.at(-1) || { kg: 20, reps: 5 };
+
+  $('#sheet-name').textContent = exercise.name;
+  $('#sheet-pb').textContent = top ? `Personbästa ${format(top)}` : 'Första gången. Kör!';
+  $('#remove').hidden = !log[exercise.id]?.[week];
+  fields.kg.value = number(start.kg);
+  fields.reps.value = start.reps;
+  updateSheet();
+  sheet.showModal();
+}
+
+function readSheet() {
+  const kg = fields.kg.value.replace(/\s/g, '').replace(',', '.');
+  const reps = fields.reps.value.trim();
+  if (!/^\d+(\.\d*)?$/.test(kg) || !/^[1-9]\d*$/.test(reps)) return null;
+  return { kg: Number(kg), reps: Number(reps) };
+}
+
+function updateSheet() {
+  const set = readSheet();
+  $('#save').disabled = !set;
+  const isNew = isNewBest(open.id, set);
+  $('#save').textContent = isNew ? 'Spara nytt PB' : 'Spara';
+  $('#save').classList.toggle('record', isNew);
+}
+
+function store(id, set) {
   log[id] ??= {};
-  if (valid) log[id][week] = { kg: Number(kgClean), reps: Number(repsClean) };
+  if (set) log[id][week] = set;
   else delete log[id][week];
   save(log);
+  sheet.close();
+  renderWeek();
 }
 
-function updateCard(card, id) {
-  const sets = setsFor(id);
-  const current = log[id]?.[week];
-  const previous = best(sets.filter((set) => set.monday !== week));
-  const top = best(sets);
-  const isNew = Boolean(current && previous && beats(current, previous));
+sheet.addEventListener('input', updateSheet);
+sheet.addEventListener('click', (event) => {
+  if (event.target === sheet) return sheet.close();
+  const button = event.target.closest('[data-step]');
+  if (!button) return;
+  const { step, by } = button.dataset;
+  const value = Number(fields[step].value.replace(/\s/g, '').replace(',', '.')) || 0;
+  fields[step].value = number(Math.min(999, Math.max(step === 'reps' ? 1 : 0, value + Number(by))));
+  updateSheet();
+});
+Object.values(fields).forEach((field) => field.addEventListener('focus', () => field.select()));
+$('#remove').addEventListener('click', () => store(open.id, null));
+$('form', sheet).addEventListener('submit', (event) => {
+  event.preventDefault();
+  const set = readSheet();
+  if (set) store(open.id, set);
+});
 
-  $('.pb', card).innerHTML = top
-    ? `<span>${isNew ? '<span class="new">Nytt </span>' : ''}PB</span> <strong>${format(top)}</strong>`
-    : '<span>Inget PB än</span>';
-  card.classList.toggle('new-pb', isNew);
-  card.classList.toggle('saved', Boolean(current));
-}
-
-function updateStatus() {
-  const done = exercises.filter(({ id }) => log[id]?.[week]).length;
-  $('#status').textContent = `Vecka ${weekNumber(week)} · ${done} av ${exercises.length}`;
-}
+// Håll rutan ovanför tangentbordet.
+window.visualViewport?.addEventListener('resize', () => {
+  const covered = innerHeight - visualViewport.height - visualViewport.offsetTop;
+  sheet.style.bottom = `${Math.max(0, covered)}px`;
+});
 
 // --- Utveckling ---
 
@@ -120,29 +173,31 @@ function renderProgress() {
     const readout = $('.readout', item);
 
     if (!sets.length) {
+      item.classList.add('empty');
       readout.textContent = 'Inga set än';
       return item;
     }
     const gain = sets.at(-1).kg - sets[0].kg;
+    const sign = gain > 0 ? '+' : gain < 0 ? '−' : '±';
     const summary = sets.length === 1
-      ? 'Första veckan loggad'
-      : `${gain > 0 ? '+' : gain < 0 ? '−' : '±'}${number(Math.abs(gain))} kg sedan start`;
-    readout.textContent = summary;
+      ? format(sets[0])
+      : `<b>${sign}${number(Math.abs(gain))}</b> kg`;
+    readout.innerHTML = summary;
     if (sets.length > 1) item.append(chart(exercise, sets, readout, summary));
     return item;
   }));
 }
 
 function chart(exercise, sets, readout, summary) {
-  const W = 340, H = 124, left = 8, right = 8, top = 16, bottom = 30;
+  const W = 340, H = 124, left = 6, right = 6, top = 16, bottom = 30;
   const times = sets.map((set) => Date.parse(set.monday));
   const weights = sets.map((set) => set.kg);
-  const low = Math.min(...weights), high = Math.max(...weights);
-  const span = high - low || 1;
+  // Skalan visar minst 10 kg, så att små svängningar ser små ut.
+  const min = Math.min(...weights), max = Math.max(...weights);
+  const span = Math.max(max - min, 10);
+  const low = (min + max - span) / 2;
   const x = (t) => left + ((t - times[0]) / (times.at(-1) - times[0])) * (W - left - right);
-  const y = (kg) => (high === low
-    ? (top + H - bottom) / 2
-    : H - bottom - 6 - ((kg - low) / span) * (H - top - bottom - 6));
+  const y = (kg) => H - bottom - 6 - ((kg - low) / span) * (H - top - bottom - 6);
   const points = sets.map((set, i) => [x(times[i]), y(set.kg)]);
   const lastPoint = points.at(-1);
   const label = (set) => `v. ${weekNumber(set.monday)}: ${number(set.kg)} kg`;
@@ -151,12 +206,12 @@ function chart(exercise, sets, readout, summary) {
   holder.innerHTML = `
     <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${exercise.name}: ${
       sets.map((set) => `vecka ${weekNumber(set.monday)} ${format(set)}`).join(', ')}">
-      <path class="axis" d="M${left} ${H - bottom + 4}H${W - right}"/>
+      <path class="axis" d="M0 ${H - bottom + 4}H${W}"/>
       <polyline class="line" points="${points.map((p) => p.join()).join(' ')}"/>
       <path class="cursor" d=""/>
       <circle class="dot" r="5" cx="${lastPoint[0]}" cy="${lastPoint[1]}"/>
-      <text x="${left}" y="${H - 6}">${label(sets[0])}</text>
-      <text class="last" x="${W - right}" y="${H - 6}" text-anchor="end">${label(sets.at(-1))}</text>
+      <text x="0" y="${H - 6}">${label(sets[0])}</text>
+      <text class="last" x="${W}" y="${H - 6}" text-anchor="end">${label(sets.at(-1))}</text>
     </svg>`;
   const svg = holder.firstElementChild;
   const dot = $('.dot', svg);
@@ -171,13 +226,13 @@ function chart(exercise, sets, readout, summary) {
     dot.setAttribute('cx', points[i][0]);
     dot.setAttribute('cy', points[i][1]);
     cursor.setAttribute('d', `M${points[i][0]} ${top - 6}V${H - bottom + 4}`);
-    readout.textContent = `v. ${weekNumber(sets[i].monday)}: ${format(sets[i])}`;
+    readout.innerHTML = `v. ${weekNumber(sets[i].monday)} <b>${number(sets[i].kg)}</b> kg × ${sets[i].reps}`;
   };
   const reset = () => {
     dot.setAttribute('cx', lastPoint[0]);
     dot.setAttribute('cy', lastPoint[1]);
     cursor.setAttribute('d', '');
-    readout.textContent = summary;
+    readout.innerHTML = summary;
   };
   svg.addEventListener('pointerdown', show);
   svg.addEventListener('pointermove', show);
@@ -207,6 +262,7 @@ document.addEventListener('visibilitychange', () => {
   const now = mondayOf(new Date());
   if (document.hidden || now === week) return;
   week = now;
+  if (sheet.open) sheet.close();
   renderWeek();
 });
 

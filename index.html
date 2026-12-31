@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>gym bro</title>
   <meta name="description" content="Veckans bästa set, ditt personbästa och din utveckling.">
-  <meta name="theme-color" content="#131517">
+  <meta name="theme-color" content="#000000">
   <meta name="color-scheme" content="dark">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -19,7 +19,8 @@
 <body>
   <header>
     <h1>gym bro</h1>
-    <p id="status" aria-live="polite"></p>
+    <p id="week-label"></p>
+    <div id="plates" role="img"></div>
   </header>
 
   <main>
@@ -31,6 +32,25 @@
     <button type="button" data-view="week" aria-current="page">Veckan</button>
     <button type="button" data-view="progress">Utveckling</button>
   </nav>
+
+  <dialog id="sheet" aria-labelledby="sheet-name">
+    <form method="dialog">
+      <h2 id="sheet-name"></h2>
+      <p id="sheet-pb"></p>
+      <div class="stepper">
+        <button type="button" data-step="kg" data-by="-2.5" aria-label="Minska 2,5 kilo"><svg viewBox="0 0 24 24"><path d="M5 12H19"/></svg></button>
+        <label><input name="kg" inputmode="decimal" autocomplete="off" maxlength="6"><span>kg</span></label>
+        <button type="button" data-step="kg" data-by="2.5" aria-label="Öka 2,5 kilo"><svg viewBox="0 0 24 24"><path d="M5 12H19M12 5V19"/></svg></button>
+      </div>
+      <div class="stepper">
+        <button type="button" data-step="reps" data-by="-1" aria-label="Minska en rep"><svg viewBox="0 0 24 24"><path d="M5 12H19"/></svg></button>
+        <label><input name="reps" inputmode="numeric" autocomplete="off" maxlength="3"><span>reps</span></label>
+        <button type="button" data-step="reps" data-by="1" aria-label="Öka en rep"><svg viewBox="0 0 24 24"><path d="M5 12H19M12 5V19"/></svg></button>
+      </div>
+      <button class="primary" id="save">Spara</button>
+      <button class="quiet" id="remove" type="button">Ta bort veckans set</button>
+    </form>
+  </dialog>
 
   <script type="module" src="app.js"></script>
 </body>

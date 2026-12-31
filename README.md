@@ -11,7 +11,7 @@ Ett fast pass i veckan. Skriv upp veckans bästa set per övning, se ditt person
 
 ## Bra att veta
 
-- Ett set sparas så fort både kilo och reps är ifyllda. Ändra siffrorna för att rätta veckans set.
+- Tryck på en övning för att logga veckans set. Tryck igen för att ändra eller ta bort det.
 - Personbästa är den tyngsta vikten. Vid samma vikt räknas flest reps.
 - Allt sparas bara på telefonen. Tar du bort appen försvinner historiken.
 
