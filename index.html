@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>gym bro</title>
+  <meta name="description" content="Veckans bästa set, ditt personbästa och din utveckling.">
+  <meta name="theme-color" content="#eceef0" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#131517" media="(prefers-color-scheme: dark)">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="gym bro">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>gym bro</h1>
+    <p id="status" aria-live="polite"></p>
+  </header>
+
+  <main>
+    <section id="week" aria-label="Veckan"></section>
+    <section id="progress" aria-label="Utveckling" hidden></section>
+  </main>
+
+  <nav aria-label="Vyer">
+    <button type="button" data-view="week" aria-current="page">Veckan</button>
+    <button type="button" data-view="progress">Utveckling</button>
+  </nav>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
