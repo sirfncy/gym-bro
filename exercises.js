@@ -16,10 +16,10 @@ const limb = (points) => `<polyline class="limb" points="${points}"/>`;
 const torso = (points) => `<polyline class="torso" points="${points}"/>`;
 
 const images = {
-  squat: draw(98, 92,
-    '<path class="gear" d="M54 150V22H92V150M40 150H142"/>' + plate(92, 62, 27) +
-    limb('116,146 98,146 124,112 80,108') + torso('80,106 103,70') +
-    limb('104,68 88,88 93,64') + head(118, 47) + bar(92, 62)
+  legpress: draw(104, 97,
+    '<path class="gear" d="M28 92L70 140H100M84 140V156M36 156H164M112 156L170 66"/>' + plate(156, 62, 26) +
+    limb('120,58 132,72 92,84 82,124') + torso('50,90 80,122') +
+    '<path class="gear" d="M116 46L152 90"/>' + head(40, 68) + bar(156, 62)
   ),
   bench: draw(99, 86,
     '<path class="gear" d="M38 110H126M54 112V150M112 112V150"/>' + plate(68, 42, 25) +
@@ -56,5 +56,5 @@ export const exercises = [
   { id: 'militarpress', name: 'Militärpress', image: images.press },
   { id: 'skivstangsrodd', name: 'Skivstångsrodd', image: images.row },
   { id: 'latsdrag', name: 'Latsdrag', image: images.pulldown },
-  { id: 'knaboj', name: 'Knäböj', image: images.squat },
+  { id: 'knaboj', name: 'Knäböj', image: images.legpress },
 ];
