@@ -56,5 +56,5 @@ export const exercises = [
   { id: 'militarpress', name: 'Militärpress', image: images.press },
   { id: 'skivstangsrodd', name: 'Skivstångsrodd', image: images.row },
   { id: 'latsdrag', name: 'Latsdrag', image: images.pulldown },
-  { id: 'knaboj', name: 'Knäböj i maskin', image: images.squat },
+  { id: 'knaboj', name: 'Knäböj', image: images.squat },
 ];
