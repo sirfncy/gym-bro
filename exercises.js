@@ -17,7 +17,7 @@ const torso = (points) => `<polyline class="torso" points="${points}"/>`;
 
 const images = {
   squat: draw(98, 92,
-    plate(92, 62, 27) +
+    '<path class="gear" d="M54 150V22H92V150M40 150H142"/>' + plate(92, 62, 27) +
     limb('116,146 98,146 124,112 80,108') + torso('80,106 103,70') +
     limb('104,68 88,88 93,64') + head(118, 47) + bar(92, 62)
   ),
@@ -56,5 +56,5 @@ export const exercises = [
   { id: 'militarpress', name: 'Militärpress', image: images.press },
   { id: 'skivstangsrodd', name: 'Skivstångsrodd', image: images.row },
   { id: 'latsdrag', name: 'Latsdrag', image: images.pulldown },
-  { id: 'knaboj', name: 'Knäböj', image: images.squat },
+  { id: 'knaboj', name: 'Knäböj i maskin', image: images.squat },
 ];
