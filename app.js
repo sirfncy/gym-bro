@@ -97,11 +97,13 @@ const LIMITS = { kg: [0, 500], reps: [1, 100] };
 const sheet = $('#sheet');
 const fields = { kg: $('[name=kg]', sheet), reps: $('[name=reps]', sheet) };
 let editing = null; // { exercise, monday }
+let goBack = null; // körs när rutan stängs, om den öppnades från en graf
 
 const parse = (field) => Number(field.value.replace(/\s/g, '').replace(',', '.') || NaN);
 
-function openSheet(exercise, monday) {
+function openSheet(exercise, monday, back = null) {
   editing = { exercise, monday };
+  goBack = back;
   const saved = log[exercise.id]?.[monday];
   // Börja på det sparade setet, annars det senaste, annars tom stång.
   const start = saved || setsFor(exercise.id).at(-1) || { kg: 20, reps: 5 };
@@ -112,6 +114,13 @@ function openSheet(exercise, monday) {
   fields.reps.value = start.reps;
   updateSheet();
   sheet.showModal();
+}
+
+function closeSheet() {
+  const back = goBack;
+  goBack = null;
+  if (sheet.open) sheet.close();
+  back?.();
 }
 
 function readSheet() {
@@ -147,14 +156,18 @@ function store(set) {
   if (set) log[id][monday] = set;
   else delete log[id][monday];
   save(log);
-  sheet.close();
   renderWeek();
   if (!progressView.hidden) renderProgress();
+  closeSheet();
 }
 
 sheet.addEventListener('input', updateSheet);
+sheet.addEventListener('cancel', (event) => {
+  event.preventDefault();
+  closeSheet();
+});
 sheet.addEventListener('click', (event) => {
-  if (event.target === sheet) return sheet.close();
+  if (event.target === sheet) return closeSheet();
   const button = event.target.closest('[data-step]');
   if (!button) return;
   const { step, by } = button.dataset;
@@ -181,35 +194,71 @@ window.visualViewport?.addEventListener('resize', () => {
 
 const progressView = $('#progress');
 
+// Översikten: en liten graf per övning.
 function renderProgress() {
   progressView.replaceChildren(...exercises.map((exercise) => {
     const sets = setsFor(exercise.id);
-    const item = document.createElement('article');
-    item.className = `chart${sets.length ? '' : ' empty'}`;
-    item.innerHTML = `<h2>${exercise.name}</h2><p class="gain">${sets.length ? gain(sets) : 'Inga set än'}</p>`;
-    if (!sets.length) return item;
-
-    // Raden visar den valda veckan och öppnar den för ändring.
-    const entry = document.createElement('button');
-    entry.type = 'button';
-    entry.className = 'entry';
-    let selected;
-    const select = (set) => {
-      selected = set;
-      entry.innerHTML = `<span>${weekLabel(set.monday)}</span> <b>${format(set)}</b> <u>Ändra</u>`;
-    };
-    entry.addEventListener('click', () => openSheet(exercise, selected.monday));
-    select(sets.at(-1));
-
-    if (sets.length > 1) item.append(chart(exercise, sets, select));
-    item.append(entry);
-    return item;
+    const row = document.createElement('button');
+    row.type = 'button';
+    row.className = 'row trend';
+    row.disabled = !sets.length;
+    row.innerHTML = `
+      <span class="info">
+        <span class="name">${exercise.name}</span>
+        <span class="gain">${sets.length ? gain(sets) : 'Inga set än'}</span>
+      </span>
+      ${sets.length ? sparkline(sets) : ''}`;
+    row.addEventListener('click', () => openDetail(exercise));
+    return row;
   }));
 }
 
+function sparkline(sets) {
+  const points = plot(sets, { W: 150, H: 52, side: 7, top: 7, bottom: 7 });
+  const [x, y] = points.at(-1);
+  return `<svg viewBox="0 0 150 52" aria-hidden="true">
+    <polyline class="line" points="${points.map((p) => p.join()).join(' ')}"/>
+    <circle class="dot" r="5" cx="${x}" cy="${y}"/>
+  </svg>`;
+}
+
+// Den stora grafen. Raden under visar den valda veckan och öppnar den för ändring.
+const detail = $('#detail');
+
+function openDetail(exercise, monday) {
+  const sets = setsFor(exercise.id);
+  if (!sets.length) return;
+  $('#detail-name').textContent = exercise.name;
+  $('#detail-gain').innerHTML = `${gain(sets)}${sets.length > 1 ? ' sedan start' : ''}`;
+
+  const entry = document.createElement('button');
+  entry.type = 'button';
+  entry.className = 'entry';
+  let selected;
+  const select = (set) => {
+    selected = set;
+    entry.innerHTML = `<span>${weekLabel(set.monday)}</span> <b>${format(set)}</b> <u>Ändra</u>`;
+  };
+  entry.addEventListener('click', () => {
+    const { monday: chosen } = selected;
+    detail.close();
+    openSheet(exercise, chosen, () => openDetail(exercise, chosen));
+  });
+
+  const index = sets.findIndex((set) => set.monday === monday);
+  const start = index < 0 ? sets.length - 1 : index;
+  select(sets[start]);
+  $('#detail-chart').replaceChildren(...(sets.length > 1 ? [chart(exercise, sets, select, start)] : []), entry);
+  detail.showModal();
+}
+
+detail.addEventListener('click', (event) => {
+  if (event.target === detail || event.target.id === 'detail-close') detail.close();
+});
+
 // Ökningen sedan start. Är vikten densamma är det repsen som räknas.
 function gain(sets) {
-  if (sets.length === 1) return '';
+  if (sets.length === 1) return format(sets[0]);
   const first = sets[0], last = sets.at(-1);
   const inReps = last.kg === first.kg && last.reps !== first.reps;
   const change = inReps ? last.reps - first.reps : last.kg - first.kg;
@@ -217,31 +266,38 @@ function gain(sets) {
   return `<b>${sign}${number(Math.abs(change))}</b> ${inReps ? 'reps' : 'kg'}`;
 }
 
-function chart(exercise, sets, select) {
-  const W = 340, H = 116, side = 6, top = 14, bottom = 30;
+// Har vikten aldrig ändrats visar grafen reps i stället.
+const sameWeight = (sets) => sets.every((set) => set.kg === sets[0].kg);
+
+// Räknar ut var varje vecka hamnar i en graf.
+function plot(sets, { W, H, side, top, bottom }) {
   const times = sets.map((set) => Date.parse(set.monday));
-  // Har vikten aldrig ändrats visar grafen reps i stället.
-  const sameWeight = sets.every((set) => set.kg === sets[0].kg);
-  const values = sets.map((set) => (sameWeight ? set.reps : set.kg));
+  const length = times.at(-1) - times[0];
+  const values = sets.map((set) => (sameWeight(sets) ? set.reps : set.kg));
   // Skalan har ett minsta spann, så att små svängningar ser små ut.
   const min = Math.min(...values), max = Math.max(...values);
-  const span = Math.max(max - min, sameWeight ? 4 : 10);
+  const span = Math.max(max - min, sameWeight(sets) ? 4 : 10);
   const low = (min + max - span) / 2;
-  const points = sets.map((set, i) => [
-    side + ((times[i] - times[0]) / (times.at(-1) - times[0])) * (W - 2 * side),
-    H - bottom - 6 - ((values[i] - low) / span) * (H - top - bottom - 6),
+  return sets.map((set, i) => [
+    length ? side + ((times[i] - times[0]) / length) * (W - 2 * side) : W - side,
+    H - bottom - ((values[i] - low) / span) * (H - top - bottom),
   ]);
+}
+
+function chart(exercise, sets, select, start) {
+  const W = 340, H = 190, top = 14, floor = H - 26;
+  const points = plot(sets, { W, H, side: 6, top, bottom: H - floor + 10 });
 
   const holder = document.createElement('div');
   holder.innerHTML = `
-    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${exercise.name}, ${sameWeight ? 'reps' : 'kilo'} per vecka: ${
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${exercise.name}, ${sameWeight(sets) ? 'reps' : 'kilo'} per vecka: ${
       sets.map((set) => `${weekLabel(set.monday)} ${format(set)}`).join(', ')}">
-      <path class="axis" d="M0 ${H - bottom + 4}H${W}"/>
+      <path class="axis" d="M0 ${floor}H${W}"/>
       <polyline class="line" points="${points.map((p) => p.join()).join(' ')}"/>
       <path class="cursor" d=""/>
       <circle class="dot" r="5"/>
-      <text x="0" y="${H - 8}">${weekLabel(sets[0].monday)}</text>
-      <text x="${W}" y="${H - 8}" text-anchor="end">${weekLabel(sets.at(-1).monday)}</text>
+      <text x="0" y="${H - 6}">${weekLabel(sets[0].monday)}</text>
+      <text x="${W}" y="${H - 6}" text-anchor="end">${weekLabel(sets.at(-1).monday)}</text>
     </svg>`;
   const svg = holder.firstElementChild;
 
@@ -249,7 +305,7 @@ function chart(exercise, sets, select) {
     const [x, y] = points[i];
     $('.dot', svg).setAttribute('cx', x);
     $('.dot', svg).setAttribute('cy', y);
-    $('.cursor', svg).setAttribute('d', i === points.length - 1 ? '' : `M${x} ${top - 6}V${H - bottom + 4}`);
+    $('.cursor', svg).setAttribute('d', i === points.length - 1 ? '' : `M${x} ${top - 6}V${floor}`);
     select(sets[i]);
   };
   const showAt = (event) => {
@@ -268,7 +324,7 @@ function chart(exercise, sets, select) {
     if (dx > 8 && dx > dy) showAt(event);
   });
   svg.addEventListener('click', showAt);
-  show(sets.length - 1);
+  show(start);
   return svg;
 }
 
@@ -284,7 +340,7 @@ document.querySelectorAll('nav button').forEach((button) => {
       if (other === button) other.setAttribute('aria-current', 'page');
       else other.removeAttribute('aria-current');
     });
-    scrollTo(0, 0);
+    $('main').scrollTop = 0;
   });
 });
 
@@ -297,7 +353,9 @@ document.addEventListener('visibilitychange', () => {
   const now = mondayOf(new Date());
   if (now === week) return;
   week = now;
-  if (sheet.open) sheet.close();
+  goBack = null;
+  closeSheet();
+  detail.close();
   renderWeek();
   if (!progressView.hidden) renderProgress();
 });
@@ -305,7 +363,8 @@ document.addEventListener('visibilitychange', () => {
 // Ladda om när en ny version har hämtats, men aldrig mitt i ett set
 // och högst en gång i minuten.
 function reload() {
-  if (sheet.open) return sheet.addEventListener('close', reload, { once: true });
+  const busy = [sheet, detail].find((dialog) => dialog.open);
+  if (busy) return busy.addEventListener('close', () => setTimeout(reload), { once: true });
   if (Date.now() - Number(sessionStorage.getItem('reloaded')) < 60000) return;
   sessionStorage.setItem('reloaded', Date.now());
   location.reload();

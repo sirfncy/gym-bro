@@ -12,13 +12,15 @@
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
 
+/* Appen är låst till skärmen: bara mitten kan scrolla, och bara om den inte får plats. */
 body {
+  position: fixed;
+  inset: 0;
   display: flex;
   flex-direction: column;
-  min-height: 100dvh;
   max-width: 480px;
   margin-inline: auto;
-  padding: calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 53px);
+  padding-top: calc(env(safe-area-inset-top) + 8px);
   background: var(--page);
   color: var(--ink);
   font: 16px/1.25 ui-rounded, "SF Pro Rounded", system-ui, sans-serif;
@@ -26,11 +28,12 @@ body {
   -webkit-text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent;
 }
+html { background: var(--page); overflow: hidden; }
 button { border: 0; background: none; color: inherit; font: inherit; touch-action: manipulation; }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
-main { display: grid; flex: 1; }
+main { display: grid; flex: 1; min-height: 0; padding-inline: 16px; overflow: hidden auto; overscroll-behavior: none; }
 
-header { display: flex; align-items: center; gap: 10px; height: 36px; }
+header { display: flex; flex: none; align-items: center; gap: 10px; height: 36px; padding-inline: 16px; }
 h1 { font-size: 26px; font-weight: 900; letter-spacing: -0.03em; line-height: 1; }
 #week-label { padding-top: 4px; color: var(--muted); font-size: 15px; font-weight: 600; }
 
@@ -47,13 +50,13 @@ h1 { font-size: 26px; font-weight: 900; letter-spacing: -0.03em; line-height: 1;
 #plates .on { height: 26px; background: var(--accent); }
 
 /* Veckan: raderna delar på skärmens höjd */
-#week { display: grid; grid-auto-rows: minmax(min-content, 1fr); }
+#week, #progress { display: grid; grid-auto-rows: minmax(min-content, 1fr); }
 .row {
   display: grid;
   grid-template-columns: 64px minmax(0, 1fr) 60px;
   gap: 16px;
   align-items: center;
-  min-height: 72px;
+  min-height: 68px;
   max-height: 136px;
   padding: 0;
   border-bottom: 1px solid var(--line);
@@ -142,45 +145,40 @@ dialog h2 { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }
 .quiet { height: 48px; margin-bottom: -8px; color: var(--muted); font-weight: 600; }
 
 /* Utveckling */
-#progress { align-self: start; }
-.chart {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  align-items: baseline;
-  gap: 0 12px;
-  padding: 14px 0 4px;
-  border-bottom: 2px solid var(--line);
-}
-.chart:last-child { border-bottom: 0; }
-.chart h2 { font-size: 16px; font-weight: 700; }
-.gain { color: var(--muted); font-size: 15px; font-weight: 600; }
-.gain b { color: var(--ink); font-size: 24px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
-.empty h2 { color: var(--muted); }
-.chart svg { grid-column: 1 / -1; width: 100%; touch-action: pan-y; }
-.chart text { fill: var(--muted); font-size: 13px; font-weight: 600; }
+.trend { grid-template-columns: minmax(0, 1fr) minmax(0, 42%); }
+.trend svg { display: block; width: 100%; max-height: 60px; }
+.trend:disabled { color: var(--muted); }
+.gain { color: var(--muted); font-size: 15px; font-weight: 600; white-space: nowrap; }
+.gain b { color: var(--ink); font-size: 30px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
+
+#detail-chart { display: grid; margin-top: 12px; }
+#detail-chart svg { width: 100%; touch-action: pan-y; }
+#detail-chart text { fill: var(--muted); font-size: 13px; font-weight: 600; }
+#detail .quiet { width: 100%; }
 .entry {
   display: flex;
-  grid-column: 1 / -1;
   align-items: center;
   gap: 8px;
-  height: 44px;
-  padding: 0;
+  height: 52px;
+  margin-top: 12px;
+  padding: 0 16px;
+  border-radius: 16px;
+  background: var(--control);
   color: var(--muted);
-  font-size: 15px;
   font-weight: 600;
 }
 .entry b { color: var(--ink); font-weight: 700; }
-.entry u { margin-left: auto; text-underline-offset: 3px; }
+.entry u { margin-left: auto; color: var(--ink); text-underline-offset: 3px; }
 .axis { stroke: var(--line); stroke-width: 1; }
 .cursor { stroke: var(--muted); stroke-width: 1; }
 .line { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
 .dot { fill: var(--accent); stroke: var(--page); stroke-width: 2; }
+#detail .dot { stroke: var(--raised); }
 
 /* Navigering */
 nav {
-  position: fixed;
-  inset: auto 0 0;
   display: flex;
+  flex: none;
   justify-content: center;
   padding: 0 16px env(safe-area-inset-bottom);
   border-top: 1px solid var(--line);
