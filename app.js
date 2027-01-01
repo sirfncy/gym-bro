@@ -19,11 +19,12 @@ function mondayOf(date) {
 }
 
 // ISO-vecka: veckan tillhör det år där torsdagen ligger.
-function weekNumber(monday) {
+function isoWeek(monday) {
   const thursday = new Date(Date.parse(monday) + 3 * DAY);
-  const yearStart = Date.UTC(thursday.getUTCFullYear(), 0, 1);
-  return Math.floor((thursday - yearStart) / DAY / 7) + 1;
+  const year = thursday.getUTCFullYear();
+  return { year, number: Math.floor((thursday - Date.UTC(year, 0, 1)) / DAY / 7) + 1 };
 }
+const weekLabel = (monday) => `v. ${isoWeek(monday).number} ${isoWeek(monday).year}`;
 
 function setsFor(id) {
   return Object.entries(log[id] || {})
@@ -70,7 +71,7 @@ function renderWeek() {
         <span class="pb">${top ? `<b>${number(top.kg)}</b> kg × ${top.reps}` : 'Inget PB än'}</span>
       </span>
       <span class="state">${current ? CHECK : PLUS}${note && `<span class="note">${note}</span>`}</span>`;
-    row.addEventListener('click', () => openSheet(exercise));
+    row.addEventListener('click', () => openSheet(exercise, week));
     return row;
   }));
   renderHeader();
@@ -84,7 +85,7 @@ function isNewBest(id, set) {
 // En viktskiva per övning, laddas på när setet är loggat.
 function renderHeader() {
   const done = exercises.map(({ id }) => Boolean(log[id]?.[week]));
-  $('#week-label').textContent = `Vecka ${weekNumber(week)}`;
+  $('#week-label').textContent = `Vecka ${isoWeek(week).number}`;
   const plates = $('#plates');
   plates.innerHTML = done.map((isDone) => `<i${isDone ? ' class="on"' : ''}></i>`).join('');
   plates.setAttribute('aria-label', `${done.filter(Boolean).length} av ${done.length} övningar klara`);
@@ -92,20 +93,21 @@ function renderHeader() {
 
 // --- Logga set ---
 
+const LIMITS = { kg: [0, 500], reps: [1, 100] };
 const sheet = $('#sheet');
 const fields = { kg: $('[name=kg]', sheet), reps: $('[name=reps]', sheet) };
-let open = null;
+let editing = null; // { exercise, monday }
 
-function openSheet(exercise) {
-  open = exercise;
-  const sets = setsFor(exercise.id);
-  const top = best(sets);
-  // Börja på veckans set, annars det senaste, annars tom stång.
-  const start = log[exercise.id]?.[week] || sets.at(-1) || { kg: 20, reps: 5 };
+const parse = (field) => Number(field.value.replace(/\s/g, '').replace(',', '.') || NaN);
+
+function openSheet(exercise, monday) {
+  editing = { exercise, monday };
+  const saved = log[exercise.id]?.[monday];
+  // Börja på det sparade setet, annars det senaste, annars tom stång.
+  const start = saved || setsFor(exercise.id).at(-1) || { kg: 20, reps: 5 };
 
   $('#sheet-name').textContent = exercise.name;
-  $('#sheet-pb').textContent = top ? `Personbästa ${format(top)}` : 'Första gången. Kör!';
-  $('#remove').hidden = !log[exercise.id]?.[week];
+  $('#remove').hidden = !saved;
   fields.kg.value = number(start.kg);
   fields.reps.value = start.reps;
   updateSheet();
@@ -113,27 +115,41 @@ function openSheet(exercise) {
 }
 
 function readSheet() {
-  const kg = fields.kg.value.replace(/\s/g, '').replace(',', '.');
-  const reps = fields.reps.value.trim();
-  if (!/^\d+(\.\d*)?$/.test(kg) || !/^[1-9]\d*$/.test(reps)) return null;
-  return { kg: Number(kg), reps: Number(reps) };
+  const kg = parse(fields.kg), reps = parse(fields.reps);
+  const within = (value, [min, max]) => value >= min && value <= max;
+  return within(kg, LIMITS.kg) && within(reps, LIMITS.reps) && Number.isInteger(reps) ? { kg, reps } : null;
 }
 
 function updateSheet() {
+  const { exercise, monday } = editing;
   const set = readSheet();
+  const others = best(setsFor(exercise.id).filter((other) => other.monday !== monday));
+  const isRecord = monday === week && isNewBest(exercise.id, set);
+
+  // Raden under namnet varnar för troliga felskrivningar.
+  let hint = others ? `Personbästa ${format(others)}` : 'Första gången. Kör!';
+  if (monday !== week) hint = `Ändra ${weekLabel(monday)}`;
+  const tooHeavy = parse(fields.kg) > LIMITS.kg[1];
+  const suspicious = set && others && set.kg >= 20 && set.kg > others.kg * 1.5;
+  if (tooHeavy) hint = `Max ${LIMITS.kg[1]} kg. Saknas ett komma?`;
+  else if (suspicious) hint = `Stämmer det? Ditt bästa är ${number(others.kg)} kg`;
+
+  $('#sheet-hint').textContent = hint;
+  $('#sheet-hint').classList.toggle('warn', Boolean(tooHeavy || suspicious));
   $('#save').disabled = !set;
-  const isNew = isNewBest(open.id, set);
-  $('#save').textContent = isNew ? 'Spara nytt PB' : 'Spara';
-  $('#save').classList.toggle('record', isNew);
+  $('#save').textContent = isRecord ? 'Spara nytt PB' : 'Spara';
+  $('#save').classList.toggle('record', isRecord);
 }
 
-function store(id, set) {
+function store(set) {
+  const { exercise: { id }, monday } = editing;
   log[id] ??= {};
-  if (set) log[id][week] = set;
-  else delete log[id][week];
+  if (set) log[id][monday] = set;
+  else delete log[id][monday];
   save(log);
   sheet.close();
   renderWeek();
+  if (!progressView.hidden) renderProgress();
 }
 
 sheet.addEventListener('input', updateSheet);
@@ -142,16 +158,17 @@ sheet.addEventListener('click', (event) => {
   const button = event.target.closest('[data-step]');
   if (!button) return;
   const { step, by } = button.dataset;
-  const value = Number(fields[step].value.replace(/\s/g, '').replace(',', '.')) || 0;
-  fields[step].value = number(Math.min(999, Math.max(step === 'reps' ? 1 : 0, value + Number(by))));
+  const [min, max] = LIMITS[step];
+  const value = (parse(fields[step]) || 0) + Number(by);
+  fields[step].value = number(Math.min(max, Math.max(min, value)));
   updateSheet();
 });
 Object.values(fields).forEach((field) => field.addEventListener('focus', () => field.select()));
-$('#remove').addEventListener('click', () => store(open.id, null));
+$('#remove').addEventListener('click', () => store(null));
 $('form', sheet).addEventListener('submit', (event) => {
   event.preventDefault();
   const set = readSheet();
-  if (set) store(open.id, set);
+  if (set) store(set);
 });
 
 // Håll rutan ovanför tangentbordet.
@@ -168,76 +185,90 @@ function renderProgress() {
   progressView.replaceChildren(...exercises.map((exercise) => {
     const sets = setsFor(exercise.id);
     const item = document.createElement('article');
-    item.className = 'chart';
-    item.innerHTML = `<h2>${exercise.name}</h2><p class="readout"></p>`;
-    const readout = $('.readout', item);
+    item.className = `chart${sets.length ? '' : ' empty'}`;
+    item.innerHTML = `<h2>${exercise.name}</h2><p class="gain">${sets.length ? gain(sets) : 'Inga set än'}</p>`;
+    if (!sets.length) return item;
 
-    if (!sets.length) {
-      item.classList.add('empty');
-      readout.textContent = 'Inga set än';
-      return item;
-    }
-    const gain = sets.at(-1).kg - sets[0].kg;
-    const sign = gain > 0 ? '+' : gain < 0 ? '−' : '±';
-    const summary = sets.length === 1
-      ? format(sets[0])
-      : `<b>${sign}${number(Math.abs(gain))}</b> kg`;
-    readout.innerHTML = summary;
-    if (sets.length > 1) item.append(chart(exercise, sets, readout, summary));
+    // Raden visar den valda veckan och öppnar den för ändring.
+    const entry = document.createElement('button');
+    entry.type = 'button';
+    entry.className = 'entry';
+    let selected;
+    const select = (set) => {
+      selected = set;
+      entry.innerHTML = `<span>${weekLabel(set.monday)}</span> <b>${format(set)}</b> <u>Ändra</u>`;
+    };
+    entry.addEventListener('click', () => openSheet(exercise, selected.monday));
+    select(sets.at(-1));
+
+    if (sets.length > 1) item.append(chart(exercise, sets, select));
+    item.append(entry);
     return item;
   }));
 }
 
-function chart(exercise, sets, readout, summary) {
-  const W = 340, H = 124, left = 6, right = 6, top = 16, bottom = 30;
+// Ökningen sedan start. Är vikten densamma är det repsen som räknas.
+function gain(sets) {
+  if (sets.length === 1) return '';
+  const first = sets[0], last = sets.at(-1);
+  const inReps = last.kg === first.kg && last.reps !== first.reps;
+  const change = inReps ? last.reps - first.reps : last.kg - first.kg;
+  const sign = change > 0 ? '+' : change < 0 ? '−' : '±';
+  return `<b>${sign}${number(Math.abs(change))}</b> ${inReps ? 'reps' : 'kg'}`;
+}
+
+function chart(exercise, sets, select) {
+  const W = 340, H = 116, side = 6, top = 14, bottom = 30;
   const times = sets.map((set) => Date.parse(set.monday));
-  const weights = sets.map((set) => set.kg);
-  // Skalan visar minst 10 kg, så att små svängningar ser små ut.
-  const min = Math.min(...weights), max = Math.max(...weights);
-  const span = Math.max(max - min, 10);
+  // Har vikten aldrig ändrats visar grafen reps i stället.
+  const sameWeight = sets.every((set) => set.kg === sets[0].kg);
+  const values = sets.map((set) => (sameWeight ? set.reps : set.kg));
+  // Skalan har ett minsta spann, så att små svängningar ser små ut.
+  const min = Math.min(...values), max = Math.max(...values);
+  const span = Math.max(max - min, sameWeight ? 4 : 10);
   const low = (min + max - span) / 2;
-  const x = (t) => left + ((t - times[0]) / (times.at(-1) - times[0])) * (W - left - right);
-  const y = (kg) => H - bottom - 6 - ((kg - low) / span) * (H - top - bottom - 6);
-  const points = sets.map((set, i) => [x(times[i]), y(set.kg)]);
-  const lastPoint = points.at(-1);
-  const label = (set) => `v. ${weekNumber(set.monday)}: ${number(set.kg)} kg`;
+  const points = sets.map((set, i) => [
+    side + ((times[i] - times[0]) / (times.at(-1) - times[0])) * (W - 2 * side),
+    H - bottom - 6 - ((values[i] - low) / span) * (H - top - bottom - 6),
+  ]);
 
   const holder = document.createElement('div');
   holder.innerHTML = `
-    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${exercise.name}: ${
-      sets.map((set) => `vecka ${weekNumber(set.monday)} ${format(set)}`).join(', ')}">
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${exercise.name}, ${sameWeight ? 'reps' : 'kilo'} per vecka: ${
+      sets.map((set) => `${weekLabel(set.monday)} ${format(set)}`).join(', ')}">
       <path class="axis" d="M0 ${H - bottom + 4}H${W}"/>
       <polyline class="line" points="${points.map((p) => p.join()).join(' ')}"/>
       <path class="cursor" d=""/>
-      <circle class="dot" r="5" cx="${lastPoint[0]}" cy="${lastPoint[1]}"/>
-      <text x="0" y="${H - 6}">${label(sets[0])}</text>
-      <text class="last" x="${W}" y="${H - 6}" text-anchor="end">${label(sets.at(-1))}</text>
+      <circle class="dot" r="5"/>
+      <text x="0" y="${H - 8}">${weekLabel(sets[0].monday)}</text>
+      <text x="${W}" y="${H - 8}" text-anchor="end">${weekLabel(sets.at(-1).monday)}</text>
     </svg>`;
   const svg = holder.firstElementChild;
-  const dot = $('.dot', svg);
-  const cursor = $('.cursor', svg);
 
-  // Dra fingret över grafen för att se en enskild vecka.
-  const show = (event) => {
+  const show = (i) => {
+    const [x, y] = points[i];
+    $('.dot', svg).setAttribute('cx', x);
+    $('.dot', svg).setAttribute('cy', y);
+    $('.cursor', svg).setAttribute('d', i === points.length - 1 ? '' : `M${x} ${top - 6}V${H - bottom + 4}`);
+    select(sets[i]);
+  };
+  const showAt = (event) => {
     const box = svg.getBoundingClientRect();
     const at = ((event.clientX - box.left) / box.width) * W;
-    const i = points.reduce((near, p, j) =>
-      (Math.abs(p[0] - at) < Math.abs(points[near][0] - at) ? j : near), 0);
-    dot.setAttribute('cx', points[i][0]);
-    dot.setAttribute('cy', points[i][1]);
-    cursor.setAttribute('d', `M${points[i][0]} ${top - 6}V${H - bottom + 4}`);
-    readout.innerHTML = `v. ${weekNumber(sets[i].monday)} <b>${number(sets[i].kg)}</b> kg × ${sets[i].reps}`;
+    show(points.reduce((near, p, i) =>
+      (Math.abs(p[0] - at) < Math.abs(points[near][0] - at) ? i : near), 0));
   };
-  const reset = () => {
-    dot.setAttribute('cx', lastPoint[0]);
-    dot.setAttribute('cy', lastPoint[1]);
-    cursor.setAttribute('d', '');
-    readout.innerHTML = summary;
-  };
-  svg.addEventListener('pointerdown', show);
-  svg.addEventListener('pointermove', show);
-  svg.addEventListener('pointerleave', reset);
-  svg.addEventListener('pointercancel', reset);
+
+  // Tryck eller dra i sidled för att välja vecka. Att scrolla förbi väljer inget.
+  let from = null;
+  svg.addEventListener('pointerdown', (event) => { from = event; });
+  svg.addEventListener('pointermove', (event) => {
+    if (!from || !event.buttons) return;
+    const dx = Math.abs(event.clientX - from.clientX), dy = Math.abs(event.clientY - from.clientY);
+    if (dx > 8 && dx > dy) showAt(event);
+  });
+  svg.addEventListener('click', showAt);
+  show(sets.length - 1);
   return svg;
 }
 
@@ -257,15 +288,35 @@ document.querySelectorAll('nav button').forEach((button) => {
   });
 });
 
+// --- Nytt när appen öppnas igen ---
+
 // Appen kan ligga öppen i bakgrunden över ett veckoskifte.
 document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  navigator.serviceWorker?.controller?.postMessage('check');
   const now = mondayOf(new Date());
-  if (document.hidden || now === week) return;
+  if (now === week) return;
   week = now;
   if (sheet.open) sheet.close();
   renderWeek();
+  if (!progressView.hidden) renderProgress();
 });
 
-renderWeek();
+// Ladda om när en ny version har hämtats, men aldrig mitt i ett set
+// och högst en gång i minuten.
+function reload() {
+  if (sheet.open) return sheet.addEventListener('close', reload, { once: true });
+  if (Date.now() - Number(sessionStorage.getItem('reloaded')) < 60000) return;
+  sessionStorage.setItem('reloaded', Date.now());
+  location.reload();
+}
+
+if (navigator.serviceWorker) {
+  const hadVersion = Boolean(navigator.serviceWorker.controller);
+  navigator.serviceWorker.addEventListener('message', ({ data }) => data === 'updated' && reload());
+  navigator.serviceWorker.addEventListener('controllerchange', () => hadVersion && reload());
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+  navigator.serviceWorker.controller?.postMessage('check');
+}
 navigator.storage?.persist?.();
-navigator.serviceWorker?.register('sw.js');
+renderWeek();

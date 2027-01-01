@@ -112,7 +112,8 @@ dialog::backdrop { background: rgb(0 0 0 / .65); }
 @starting-style { dialog[open] { translate: 0 100%; } }
 form { display: grid; }
 dialog h2 { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }
-#sheet-pb { margin-bottom: 20px; color: var(--muted); font-weight: 600; }
+#sheet-hint { margin-bottom: 20px; color: var(--muted); font-weight: 600; }
+#sheet-hint.warn { color: var(--accent); }
 
 .stepper { display: grid; grid-template-columns: 64px minmax(0, 1fr) 64px; align-items: center; margin-bottom: 16px; }
 .stepper button { width: 64px; height: 64px; padding: 18px; border-radius: 50%; background: var(--control); }
@@ -147,17 +148,29 @@ dialog h2 { font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }
   grid-template-columns: 1fr auto;
   align-items: baseline;
   gap: 0 12px;
-  padding: 14px 0 12px;
+  padding: 14px 0 4px;
   border-bottom: 2px solid var(--line);
 }
 .chart:last-child { border-bottom: 0; }
 .chart h2 { font-size: 16px; font-weight: 700; }
-.readout { color: var(--muted); font-size: 15px; font-weight: 600; }
-.readout b { color: var(--ink); font-size: 24px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
+.gain { color: var(--muted); font-size: 15px; font-weight: 600; }
+.gain b { color: var(--ink); font-size: 24px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
 .empty h2 { color: var(--muted); }
 .chart svg { grid-column: 1 / -1; width: 100%; touch-action: pan-y; }
 .chart text { fill: var(--muted); font-size: 13px; font-weight: 600; }
-.chart text.last { fill: var(--ink); font-weight: 700; }
+.entry {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 600;
+}
+.entry b { color: var(--ink); font-weight: 700; }
+.entry u { margin-left: auto; text-underline-offset: 3px; }
 .axis { stroke: var(--line); stroke-width: 1; }
 .cursor { stroke: var(--muted); stroke-width: 1; }
 .line { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }

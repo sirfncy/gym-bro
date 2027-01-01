@@ -36,7 +36,7 @@
   <dialog id="sheet" aria-labelledby="sheet-name">
     <form method="dialog">
       <h2 id="sheet-name"></h2>
-      <p id="sheet-pb"></p>
+      <p id="sheet-hint" aria-live="polite"></p>
       <div class="stepper">
         <button type="button" data-step="kg" data-by="-2.5" aria-label="Minska 2,5 kilo"><svg viewBox="0 0 24 24"><path d="M5 12H19"/></svg></button>
         <label><input name="kg" inputmode="decimal" autocomplete="off" maxlength="6"><span>kg</span></label>
@@ -48,7 +48,7 @@
         <button type="button" data-step="reps" data-by="1" aria-label="Öka en rep"><svg viewBox="0 0 24 24"><path d="M5 12H19M12 5V19"/></svg></button>
       </div>
       <button class="primary" id="save">Spara</button>
-      <button class="quiet" id="remove" type="button">Ta bort veckans set</button>
+      <button class="quiet" id="remove" type="button">Ta bort setet</button>
     </form>
   </dialog>
 
